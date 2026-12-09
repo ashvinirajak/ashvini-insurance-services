@@ -1,1 +1,130 @@
-const SUPABASE_URL='https://uwymmlumozenenjgovak.supabase.co';const SUPABASE_KEY='sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT';const BUCKET='insurance-policy-files';const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);const $=id=>document.getElementById(id);let customers=[],policies=[],renewals=[];const msg=(s)=>$('appMessage').textContent=s;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function show(el,on){$(el).classList.toggle('hidden',!on)}async function refreshAuth(){const{data:{session}}=await sb.auth.getSession();show('loginPanel',!session);show('signOut',!!session);if(!session){show('pendingPanel',false);show('appPanel',false);$('sessionLabel').textContent='Secure workspace';return} $('sessionLabel').textContent=session.user.email||'Signed in';const{data:profile,error}=await sb.from('insurance_profiles').select('role,full_name').eq('user_id',session.user.id).maybeSingle();if(error||!profile||!['owner','admin','staff'].includes(profile.role)){show('pendingPanel',true);show('appPanel',false);return}show('pendingPanel',false);show('appPanel',true);await loadAll()}async function loadAll(){msg('Loading secure records…');const [c,p,r]=await Promise.all([sb.from('insurance_customers').select('*').order('created_at',{ascending:false}),sb.from('insurance_policies').select('*,insurance_customers(full_name,mobile)').order('created_at',{ascending:false}),sb.from('insurance_renewals_due').select('*').order('end_date')]);if(c.error||p.error||r.error){msg((c.error||p.error||r.error).message);return}customers=c.data||[];policies=p.data||[];renewals=r.data||[];$('customerCount').textContent=customers.length;$('policyCount').textContent=policies.filter(x=>x.status==='active').length;$('renewalCount').textContent=renewals.length;renderCustomers();renderPolicies();renderRenewals();msg('Secure records loaded.')}function renderCustomers(){const q=$('customerSearch').value.toLowerCase();const rows=customers.filter(c=>(c.full_name+' '+c.mobile).toLowerCase().includes(q));$('customerList').innerHTML=rows.length?rows.map(c=>'<div class="record"><div><b>'+esc(c.full_name)+'</b><small>'+esc(c.mobile)+' · '+esc(c.city||'')+'<br>'+esc(c.email||'')+'</small></div><button class="quiet" data-edit-customer="'+c.id+'">Edit</button></div>').join(''):'<p>No customers found.</p>';$('policyCustomer').innerHTML='<option value="">Select customer</option>'+customers.map(c=>'<option value="'+c.id+'">'+esc(c.full_name)+' · '+esc(c.mobile)+'</option>').join('')}function renderPolicies(){$('policyList').innerHTML=policies.length?policies.map(p=>'<div class="record"><div><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurance_customers?.full_name||'Customer')+' · '+esc(p.insurer_name||'Insurer not entered')+'<br>Expiry: '+esc(p.end_date||'Not entered')+' · '+esc(p.vehicle_registration||'')+'</small></div><span class="tag">'+esc(p.status)+'</span></div>').join(''):'<p>No policies added yet.</p>'}function renderRenewals(){$('renewalList').innerHTML=renewals.length?renewals.map(r=>'<div class="record"><div><b>'+esc(r.full_name)+' · '+esc(r.product_category)+'</b><small>'+esc(r.mobile)+' · '+esc(r.policy_number||'')+'<br>Expiry: '+esc(r.end_date)+' · '+r.days_remaining+' days left</small></div><a class="tag" href="https://wa.me/91'+esc(r.mobile.replace(/\D/g,''))+'" target="_blank" rel="noopener">WhatsApp</a></div>').join(''):'<p>No active policies expiring in the next 60 days.</p>'}function openCustomer(c={}){const f=$('customerForm');f.reset();f.elements.id.value=c.id||'';for(const k of ['full_name','mobile','alternate_mobile','email','address','city','state','notes'])if(c[k]!=null)f.elements[k].value=c[k];$('customerFormTitle').textContent=c.id?'Edit customer':'New customer';show('customerForm',true);f.scrollIntoView({behavior:'smooth',block:'center'})}$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const email=new FormData(e.currentTarget).get('email').trim();$('loginMessage').textContent='Sending secure sign-in link…';const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true,data:{}}});$('loginMessage').textContent=error?error.message:'If this email is eligible, a secure login link has been sent. Check your inbox.'});sb.auth.onAuthStateChange(()=>setTimeout(refreshAuth,0));$('signOut').onclick=$('pendingSignOut').onclick=async()=>{await sb.auth.signOut();location.reload()};$('newCustomer').onclick=()=>openCustomer();$('cancelCustomer').onclick=()=>show('customerForm',false);$('customerSearch').oninput=renderCustomers;$('customerList').addEventListener('click',e=>{const id=e.target.dataset.editCustomer;if(id)openCustomer(customers.find(c=>c.id===id))});$('customerForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f));const id=d.id;delete d.id;Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.updated_at=new Date().toISOString();const result=id?await sb.from('insurance_customers').update(d).eq('id',id):await sb.from('insurance_customers').insert(d);if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll()});function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','renewals'].forEach(n=>show(n+'Tab',n===name))}document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));$('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);$('policyForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f));const file=f.elements.document.files[0];delete d.document;Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.premium=d.premium?Number(d.premium):null;const{data:policy,error}=await sb.from('insurance_policies').insert(d).select().single();if(error){msg(error.message);return}if(file){if(file.size>15*1024*1024||!['application/pdf','image/jpeg','image/png'].includes(file.type)){msg('File must be PDF/JPG/PNG and no larger than 15 MB. Policy saved; document not uploaded.');return}const user=(await sb.auth.getUser()).data.user;const path=user.id+'/'+policy.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await sb.storage.from(BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(up.error){msg('Policy saved, but file upload failed: '+up.error.message);return}const doc=await sb.from('insurance_documents').insert({customer_id:d.customer_id,policy_id:policy.id,file_name:file.name,storage_path:path,mime_type:file.type,file_size:file.size});if(doc.error){msg('Policy saved and file uploaded, but document record failed: '+doc.error.message);return}}f.reset();show('policyForm',false);msg('Policy saved securely.');await loadAll()});$('exportCsv').onclick=()=>{const cols=['full_name','mobile','alternate_mobile','email','address','city','state'];const csv=[cols.join(','),...customers.map(c=>cols.map(k=>'"'+String(c[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='ashvini-customers.csv';a.click();URL.revokeObjectURL(a.href)};refreshAuth();
+const SUPABASE_URL='https://uwymmlumozenenjgovak.supabase.co';
+const SUPABASE_KEY='sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT';
+const BUCKET='insurance-policy-files';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let customers=[],policies=[],renewals=[],followups=[],currentUser=null;
+const notified=new Set();
+const msg=s=>$('appMessage').textContent=s;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+const wa=(mobile,text)=>'https://wa.me/91'+String(mobile||'').replace(/\D/g,'')+'?text='+encodeURIComponent(text);
+async function refreshAuth(){
+ const {data:{session}}=await sb.auth.getSession();
+ show('loginPanel',!session);show('signOut',!!session);
+ if(!session){currentUser=null;show('pendingPanel',false);show('appPanel',false);$('sessionLabel').textContent='Secure workspace';return}
+ currentUser=session.user;$('sessionLabel').textContent=session.user.email||'Signed in';
+ const {data:profile,error}=await sb.from('insurance_profiles').select('role,full_name').eq('user_id',session.user.id).maybeSingle();
+ if(error||!profile||!['owner','admin','staff'].includes(profile.role)){show('pendingPanel',true);show('appPanel',false);return}
+ show('pendingPanel',false);show('appPanel',true);await loadAll();
+}
+async function loadAll(){
+ msg('Loading secure records…');
+ const [c,p,r,f]=await Promise.all([
+  sb.from('insurance_customers').select('*').order('created_at',{ascending:false}),
+  sb.from('insurance_policies').select('*,insurance_customers(full_name,mobile)').order('created_at',{ascending:false}),
+  sb.from('insurance_renewals_due').select('*').order('end_date'),
+  sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at')
+ ]);
+ const err=[c,p,r,f].find(x=>x.error);if(err){msg(err.error.message);return}
+ customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];
+ $('customerCount').textContent=customers.length;
+ $('policyCount').textContent=policies.filter(x=>x.status==='active').length;
+ $('renewalCount').textContent=renewals.length;
+ renderCustomers();renderPolicies();renderRenewals();renderFollowups();msg('Secure records loaded.');
+}
+function renderCustomers(){
+ const q=$('customerSearch').value.toLowerCase();
+ const rows=customers.filter(c=>(c.full_name+' '+c.mobile).toLowerCase().includes(q));
+ $('customerList').innerHTML=rows.length?rows.map(c=>'<div class="record"><div><b>'+esc(c.full_name)+'</b><small>'+esc(c.mobile)+' · '+esc(c.city||'')+'<br>'+esc(c.email||'')+'</small></div><button class="quiet" data-edit-customer="'+c.id+'">Edit</button></div>').join(''):'<p>No customers found.</p>';
+ const opts='<option value="">Select customer</option>'+customers.map(c=>'<option value="'+c.id+'">'+esc(c.full_name)+' · '+esc(c.mobile)+'</option>').join('');
+ $('policyCustomer').innerHTML=opts;$('followupCustomer').innerHTML=opts;
+}
+function renderPolicies(){
+ $('policyList').innerHTML=policies.length?policies.map(p=>'<div class="record"><div><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurance_customers?.full_name||'Customer')+' · '+esc(p.insurer_name||'Insurer not entered')+'<br>Expiry: '+esc(p.end_date||'Not entered')+' · '+esc(p.vehicle_registration||'')+'</small></div><span class="tag">'+esc(p.status)+'</span></div>').join(''):'<p>No policies added yet.</p>';
+ $('followupPolicy').innerHTML='<option value="">No specific policy</option>'+policies.map(p=>'<option value="'+p.id+'">'+esc(p.product_category)+' · '+esc(p.policy_number||'No number')+' · '+esc(p.insurance_customers?.full_name||'')+'</option>').join('');
+}
+function renderRenewals(){
+ $('renewalList').innerHTML=renewals.length?renewals.map(r=>'<div class="record"><div><b>'+esc(r.full_name)+' · '+esc(r.product_category)+'</b><small>'+esc(r.mobile)+' · '+esc(r.policy_number||'')+'<br>Expiry: '+esc(r.end_date)+' · '+r.days_remaining+' days left</small></div><a class="tag" href="'+wa(r.mobile,'Hello '+r.full_name+', your '+r.product_category+' policy is due for renewal on '+r.end_date+'. Please contact us for renewal assistance. — Ashvini Insurance Services')+'" target="_blank" rel="noopener">WhatsApp reminder</a></div>').join(''):'<p>No active policies expiring in the next 60 days.</p>';
+}
+function renderFollowups(){
+ const open=followups.filter(x=>x.status==='open');
+ const now=Date.now(),overdue=open.filter(x=>new Date(x.due_at).getTime()<now),today=open.filter(x=>{const d=new Date(x.due_at);return d.toDateString()===new Date().toDateString()});
+ $('reminderSummary').innerHTML='<span class="reminder-chip">'+overdue.length+' overdue</span><span class="reminder-chip">'+today.length+' due today</span><span class="reminder-chip">'+open.length+' pending</span>';
+ $('followupList').innerHTML=followups.length?followups.map(f=>{
+  const due=new Date(f.due_at),late=f.status==='open'&&due.getTime()<now;
+  const mobile=f.insurance_customers?.mobile||'';
+  const message='Hello '+(f.insurance_customers?.full_name||'')+', regarding: '+f.title+'. — Ashvini Insurance Services';
+  return '<div class="record '+(late?'record-overdue':'')+'"><div><b>'+esc(f.title)+'</b><small>'+esc(f.insurance_customers?.full_name||'Customer')+' · '+esc(mobile)+'<br>'+esc(due.toLocaleString('en-IN'))+(f.notes?'<br>'+esc(f.notes):'')+'</small><span class="tag">'+(f.status==='completed'?'Completed':late?'Overdue':'Pending')+'</span></div><div class="record-actions">'+(f.status==='open'?'<a class="tag" href="'+wa(mobile,message)+'" target="_blank" rel="noopener">WhatsApp</a><button class="quiet" data-complete-followup="'+f.id+'">Complete</button>':'')+'</div></div>';
+ }).join(''):'<p>No reminders yet. Add a follow-up to schedule your next customer call.</p>';
+ notifyDue(open);
+}
+function notifyDue(open){
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ const now=Date.now(),limit=now+24*60*60*1000;
+ open.filter(f=>new Date(f.due_at).getTime()<=limit).forEach(f=>{
+  if(notified.has(f.id))return;notified.add(f.id);
+  new Notification('Customer follow-up reminder',{body:(f.insurance_customers?.full_name||'Customer')+' — '+f.title});
+ });
+}
+function openCustomer(c={}){
+ const f=$('customerForm');f.reset();f.elements.id.value=c.id||'';
+ for(const k of ['full_name','mobile','alternate_mobile','email','address','city','state','notes'])if(c[k]!=null)f.elements[k].value=c[k];
+ $('customerFormTitle').textContent=c.id?'Edit customer':'New customer';show('customerForm',true);f.scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();const email=new FormData(e.currentTarget).get('email').trim();$('loginMessage').textContent='Sending secure sign-in link…';
+ const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true,data:{}}});
+ $('loginMessage').textContent=error?error.message:'If this email is eligible, a secure login link has been sent. Check your inbox.';
+});
+sb.auth.onAuthStateChange(()=>setTimeout(refreshAuth,0));
+$('signOut').onclick=$('pendingSignOut').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('newCustomer').onclick=()=>openCustomer();$('cancelCustomer').onclick=()=>show('customerForm',false);$('customerSearch').oninput=renderCustomers;
+$('customerList').addEventListener('click',e=>{const id=e.target.dataset.editCustomer;if(id)openCustomer(customers.find(c=>c.id===id))});
+$('customerForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),id=d.id;delete d.id;
+ Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.updated_at=new Date().toISOString();
+ let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
+ if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
+});
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals'].forEach(n=>show(n+'Tab',n===name))}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
+$('policyForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),file=f.elements.document.files[0];delete d.document;
+ if(!d.customer_id||!d.product_category){msg('Please select customer and product category.');return}
+ if(file&&(file.size>15*1024*1024||!['application/pdf','image/jpeg','image/png'].includes(file.type))){msg('Choose PDF/JPG/PNG up to 15 MB. Policy was not saved.');return}
+ Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.premium=d.premium?Number(d.premium):null;d.created_by=currentUser.id;
+ const {data:policy,error}=await sb.from('insurance_policies').insert(d).select().single();if(error){msg(error.message);return}
+ if(file){
+  const path=currentUser.id+'/'+policy.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const up=await sb.storage.from(BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+  if(up.error){msg('Policy saved, but document upload failed: '+up.error.message);return}
+  const doc=await sb.from('insurance_documents').insert({customer_id:d.customer_id,policy_id:policy.id,file_name:file.name,storage_path:path,mime_type:file.type,file_size:file.size,uploaded_by:currentUser.id});
+  if(doc.error){msg('Policy and file saved, but document record failed: '+doc.error.message);return}
+ }
+ f.reset();show('policyForm',false);msg('Policy saved securely.');await loadAll();
+});
+$('newFollowup').onclick=()=>{const f=$('followupForm');f.reset();show('followupForm',true);f.elements.due_at.value=new Date(Date.now()-new Date().getTimezoneOffset()*60000+60*60000).toISOString().slice(0,16);f.scrollIntoView({behavior:'smooth',block:'center'})};
+$('cancelFollowup').onclick=()=>show('followupForm',false);
+$('followupForm').addEventListener('submit',async e=>{
+ e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));d.policy_id=d.policy_id||null;d.notes=d.notes||null;d.due_at=new Date(d.due_at).toISOString();d.created_by=currentUser.id;d.assigned_to=currentUser.id;
+ const {error}=await sb.from('insurance_followups').insert(d);if(error){msg(error.message);return}
+ e.currentTarget.reset();show('followupForm',false);msg('Reminder saved.');await loadAll();tab('followups');
+});
+$('followupList').addEventListener('click',async e=>{
+ const id=e.target.dataset.completeFollowup;if(!id)return;
+ const {error}=await sb.from('insurance_followups').update({status:'completed',updated_at:new Date().toISOString()}).eq('id',id);
+ if(error){msg(error.message);return}msg('Follow-up marked completed.');await loadAll();
+});
+$('enableNotifications').onclick=async()=>{
+ if(!('Notification' in window)){msg('Browser notifications are not supported on this device.');return}
+ const permission=await Notification.requestPermission();msg(permission==='granted'?'Browser reminders enabled. Keep this admin page open to receive due reminders.':'Browser notifications were not enabled.');
+ if(permission==='granted')notifyDue(followups.filter(x=>x.status==='open'));
+};
+$('exportCsv').onclick=()=>{
+ const cols=['full_name','mobile','alternate_mobile','email','address','city','state'];
+ const csv=[cols.join(','),...customers.map(c=>cols.map(k=>'"'+String(c[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='ashvini-customers.csv';a.click();URL.revokeObjectURL(a.href);
+};
+refreshAuth();
