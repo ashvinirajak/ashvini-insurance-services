@@ -19,3 +19,13 @@
 .alt-section{background:#fff}
 @media(max-width:800px){.category-grid,.product-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.category-grid,.product-grid{grid-template-columns:1fr}.product-card{min-height:0}.product-card p{min-height:0}}
+
+
+/* Motor insurance cards with real vehicle photos */
+.motor-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.motor-photo-card{padding:0;overflow:hidden;min-height:0}
+.motor-photo-card>img{display:block;width:100%;height:190px;object-fit:cover;background:#e8f0ef}
+.motor-card-copy{padding:20px 23px 24px}
+.motor-photo-card h3{margin-top:0}
+@media(max-width:800px){.motor-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.motor-photo-grid{grid-template-columns:1fr}.motor-photo-card>img{height:210px}}
