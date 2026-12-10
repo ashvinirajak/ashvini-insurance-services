@@ -27,7 +27,7 @@ async function loadAll(){
   sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at'),
   sb.from('insurance_documents').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('created_at',{ascending:false})
  ]);
- const err=[c,p,r,f].find(x=>x.error);if(err){msg(err.error.message);return}
+ const err=[c,p,r,f,d].find(x=>x.error);if(err){msg(err.error.message);return}
  customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];
  $('customerCount').textContent=customers.length;
  $('policyCount').textContent=policies.filter(x=>x.status==='active').length;
