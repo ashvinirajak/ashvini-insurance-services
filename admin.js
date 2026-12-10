@@ -3,7 +3,7 @@ const SUPABASE_KEY='sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT';
 const BUCKET='insurance-policy-files';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let customers=[],policies=[],renewals=[],followups=[],currentUser=null;
+let customers=[],policies=[],renewals=[],followups=[],documents=[],currentUser=null;
 const notified=new Set();
 const msg=s=>$('appMessage').textContent=s;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,18 +20,19 @@ async function refreshAuth(){
 }
 async function loadAll(){
  msg('Loading secure records…');
- const [c,p,r,f]=await Promise.all([
+ const [c,p,r,f,d]=await Promise.all([
   sb.from('insurance_customers').select('*').order('created_at',{ascending:false}),
   sb.from('insurance_policies').select('*,insurance_customers(full_name,mobile)').order('created_at',{ascending:false}),
   sb.from('insurance_renewals_due').select('*').order('end_date'),
-  sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at')
+  sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at'),
+  sb.from('insurance_documents').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('created_at',{ascending:false})
  ]);
  const err=[c,p,r,f].find(x=>x.error);if(err){msg(err.error.message);return}
- customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];
+ customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];
  $('customerCount').textContent=customers.length;
  $('policyCount').textContent=policies.filter(x=>x.status==='active').length;
  $('renewalCount').textContent=renewals.length;
- renderCustomers();renderPolicies();renderRenewals();renderFollowups();msg('Secure records loaded.');
+ renderCustomers();renderPolicies();renderRenewals();renderFollowups();renderDocuments();msg('Secure records loaded.');
 }
 function renderCustomers(){
  const q=$('customerSearch').value.toLowerCase();
@@ -44,6 +45,17 @@ function renderPolicies(){
  $('policyList').innerHTML=policies.length?policies.map(p=>'<div class="record"><div><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurance_customers?.full_name||'Customer')+' · '+esc(p.insurer_name||'Insurer not entered')+'<br>Expiry: '+esc(p.end_date||'Not entered')+' · '+esc(p.vehicle_registration||'')+'</small></div><span class="tag">'+esc(p.status)+'</span></div>').join(''):'<p>No policies added yet.</p>';
  $('followupPolicy').innerHTML='<option value="">No specific policy</option>'+policies.map(p=>'<option value="'+p.id+'">'+esc(p.product_category)+' · '+esc(p.policy_number||'No number')+' · '+esc(p.insurance_customers?.full_name||'')+'</option>').join('');
 }
+function renderDocuments(){
+ $('documentList').innerHTML=documents.length?documents.map(d=>'<div class="record"><div><b>'+esc(d.file_name)+'</b><small>'+esc(d.insurance_customers?.full_name||'Customer')+' · '+esc(d.insurance_policies?.product_category||'Policy document')+'<br>'+esc(d.mime_type||'File')+' · '+(Number(d.file_size||0)/1024/1024).toFixed(2)+' MB</small></div><button class="quiet" data-open-document="'+d.id+'">Open securely</button></div>').join(''):'<p>No policy documents uploaded yet.</p>';
+}
+$('documentList').addEventListener('click',async e=>{
+ const id=e.target.dataset.openDocument;if(!id)return;
+ const doc=documents.find(x=>x.id===id);if(!doc)return;
+ msg('Creating a secure, temporary document link…');
+ const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(doc.storage_path,300);
+ if(error){msg('Could not open document: '+error.message);return}
+ window.open(data.signedUrl,'_blank','noopener,noreferrer');msg('Secure link created. It expires in 5 minutes.');
+});
 function renderRenewals(){
  $('renewalList').innerHTML=renewals.length?renewals.map(r=>'<div class="record"><div><b>'+esc(r.full_name)+' · '+esc(r.product_category)+'</b><small>'+esc(r.mobile)+' · '+esc(r.policy_number||'')+'<br>Expiry: '+esc(r.end_date)+' · '+r.days_remaining+' days left</small></div><a class="tag" href="'+wa(r.mobile,'Hello '+r.full_name+', your '+r.product_category+' policy is due for renewal on '+r.end_date+'. Please contact us for renewal assistance. — Ashvini Insurance Services')+'" target="_blank" rel="noopener">WhatsApp reminder</a></div>').join(''):'<p>No active policies expiring in the next 60 days.</p>';
 }
@@ -74,7 +86,7 @@ function openCustomer(c={}){
 }
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();const email=new FormData(e.currentTarget).get('email').trim();$('loginMessage').textContent='Sending secure sign-in link…';
- const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true,data:{}}});
+ const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:false}});
  $('loginMessage').textContent=error?error.message:'If this email is eligible, a secure login link has been sent. Check your inbox.';
 });
 sb.auth.onAuthStateChange(()=>setTimeout(refreshAuth,0));
@@ -87,7 +99,7 @@ $('customerForm').addEventListener('submit',async e=>{
  let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
  if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
 });
-function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals'].forEach(n=>show(n+'Tab',n===name))}
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents'].forEach(n=>show(n+'Tab',n===name))}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
 $('policyForm').addEventListener('submit',async e=>{
