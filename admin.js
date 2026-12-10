@@ -3,7 +3,7 @@ const SUPABASE_KEY='sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT';
 const BUCKET='insurance-policy-files';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let customers=[],policies=[],renewals=[],followups=[],documents=[],currentUser=null;
+let customers=[],policies=[],renewals=[],followups=[],documents=[],ads=[],currentUser=null;
 const notified=new Set();
 const msg=s=>$('appMessage').textContent=s;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -99,7 +99,7 @@ $('customerForm').addEventListener('submit',async e=>{
  let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
  if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
 });
-function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents'].forEach(n=>show(n+'Tab',n===name))}
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','ads'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds() }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
 $('policyForm').addEventListener('submit',async e=>{
@@ -140,3 +140,37 @@ $('exportCsv').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='ashvini-customers.csv';a.click();URL.revokeObjectURL(a.href);
 };
 refreshAuth();
+async function loadAds(){
+ const {data,error}=await sb.from('insurance_ads').select('*').order('sort_order').order('created_at',{ascending:false});
+ if(error){msg('Advertisement load failed: '+error.message);return}
+ ads=data||[];renderAds();
+}
+function renderAds(){
+ $('adList').innerHTML=ads.length?ads.map(a=>'<div class="record"><div><b>'+esc(a.title)+'</b><small>'+esc(a.subtitle||'')+'<br>'+((a.is_active)?'Active':'Paused')+' · Order '+a.sort_order+'</small></div><div class="record-actions"><button class="quiet" data-edit-ad="'+a.id+'">Edit</button><button class="quiet" data-delete-ad="'+a.id+'">Delete</button></div></div>').join(''):'<p>No advertisements yet. Add your first homepage offer.</p>';
+}
+function openAd(a={}){
+ const f=$('adForm');f.reset();f.elements.id.value=a.id||'';
+ for(const k of ['title','subtitle','image_url','cta_label','cta_url','sort_order'])if(a[k]!=null)f.elements[k].value=a[k];
+ for(const k of ['starts_at','ends_at'])f.elements[k].value=a[k]?new Date(a[k]).toISOString().slice(0,16):'';
+ f.elements.is_active.checked=a.is_active!==false;
+ $('adFormTitle').textContent=a.id?'Edit advertisement':'New advertisement';
+ show('adForm',true);f.scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('newAd').onclick=()=>openAd();
+$('cancelAd').onclick=()=>show('adForm',false);
+$('adList').addEventListener('click',async e=>{
+ const edit=e.target.dataset.editAd,del=e.target.dataset.deleteAd;
+ if(edit){openAd(ads.find(a=>a.id===edit));return}
+ if(del){if(!confirm('Delete this advertisement?'))return;const {error}=await sb.from('insurance_ads').delete().eq('id',del);if(error){msg(error.message);return}msg('Advertisement deleted.');loadAds()}
+});
+$('adForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),id=d.id;delete d.id;
+ d.is_active=f.elements.is_active.checked;d.sort_order=Number(d.sort_order||0);d.created_by=currentUser.id;d.updated_at=new Date().toISOString();
+ for(const k of ['subtitle','image_url','starts_at','ends_at'])d[k]=d[k]||null;
+ for(const k of ['starts_at','ends_at'])if(d[k])d[k]=new Date(d[k]).toISOString();
+ if(d.image_url&&!/^https:\/\//i.test(d.image_url)){msg('Image URL must use HTTPS.');return}
+ if(!/^https:\/\//i.test(d.cta_url)){msg('Button link must be a secure HTTPS link.');return}
+ const result=id?await sb.from('insurance_ads').update(d).eq('id',id):await sb.from('insurance_ads').insert(d);
+ if(result.error){msg('Could not save advertisement: '+result.error.message);return}
+ f.reset();show('adForm',false);msg('Advertisement saved.');await loadAds();
+});
