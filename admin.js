@@ -85,11 +85,27 @@ function openCustomer(c={}){
  $('customerFormTitle').textContent=c.id?'Edit customer':'New customer';show('customerForm',true);f.scrollIntoView({behavior:'smooth',block:'center'});
 }
 $('loginForm').addEventListener('submit',async e=>{
- e.preventDefault();const email=new FormData(e.currentTarget).get('email').trim();$('loginMessage').textContent='Sending secure sign-in link…';
- const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:false}});
- $('loginMessage').textContent=error?error.message:'If this email is eligible, a secure login link has been sent. Check your inbox.';
+ e.preventDefault();const f=new FormData(e.currentTarget),email=String(f.get('email')).trim(),password=String(f.get('password'));
+ $('loginMessage').textContent='Signing in…';
+ const {error}=await sb.auth.signInWithPassword({email,password});
+ $('loginMessage').textContent=error?'Login failed. Check your email/password or use Forgot password.':'Login successful.';
+ if(!error)await refreshAuth();
 });
-sb.auth.onAuthStateChange(()=>setTimeout(refreshAuth,0));
+$('forgotPassword').onclick=async()=>{
+ const email=$('loginForm').elements.email.value.trim();
+ if(!email){$('loginMessage').textContent='Enter your authorised email first.';return}
+ $('loginMessage').textContent='Sending password reset link…';
+ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ $('loginMessage').textContent=error?error.message:'If this account is registered, a password reset link has been sent to its email.';
+};
+$('resetForm').addEventListener('submit',async e=>{
+ e.preventDefault();const password=new FormData(e.currentTarget).get('password');
+ $('resetMessage').textContent='Saving password…';
+ const {error}=await sb.auth.updateUser({password});
+ $('resetMessage').textContent=error?error.message:'Password saved. You can now sign in with your email and password.';
+ if(!error){await sb.auth.signOut();show('resetPanel',false);show('loginPanel',true)}
+});
+sb.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){show('loginPanel',false);show('resetPanel',true)}setTimeout(refreshAuth,0)});
 $('signOut').onclick=$('pendingSignOut').onclick=async()=>{await sb.auth.signOut();location.reload()};
 $('newCustomer').onclick=()=>openCustomer();$('cancelCustomer').onclick=()=>show('customerForm',false);$('customerSearch').oninput=renderCustomers;
 $('customerList').addEventListener('click',e=>{const id=e.target.dataset.editCustomer;if(id)openCustomer(customers.find(c=>c.id===id))});
