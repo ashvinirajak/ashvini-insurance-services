@@ -99,7 +99,7 @@ $('customerForm').addEventListener('submit',async e=>{
  let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
  if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
 });
-function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','ads'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds() }
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','customerUploads','ads'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds();if(name==='customerUploads')loadCustomerUploads() }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
 $('policyForm').addEventListener('submit',async e=>{
@@ -173,4 +173,39 @@ $('adForm').addEventListener('submit',async e=>{
  const result=id?await sb.from('insurance_ads').update(d).eq('id',id):await sb.from('insurance_ads').insert(d);
  if(result.error){msg('Could not save advertisement: '+result.error.message);return}
  f.reset();show('adForm',false);msg('Advertisement saved.');await loadAds();
+});
+
+let customerUploads=[];
+async function loadCustomerUploads(){
+ msg('Loading customer document submissions…');
+ const {data,error}=await sb.from('insurance_customer_uploads').select('*').order('created_at',{ascending:false});
+ if(error){msg('Customer uploads could not be loaded: '+error.message);return}
+ customerUploads=data||[];renderCustomerUploads();msg(customerUploads.length+' customer submission(s) loaded.');
+}
+function renderCustomerUploads(){
+ const host=$('customerUploadsList');
+ if(!customerUploads.length){host.innerHTML='<p>No customer document submissions yet.</p>';return}
+ host.innerHTML=customerUploads.map(item=>{
+  const files=(item.file_names||[]).map((name,index)=>'<button class="quiet" type="button" data-open-customer-upload="'+item.id+'" data-file-index="'+index+'">Open '+esc(name)+'</button>').join(' ');
+  const statusOptions=['new','reviewed','contacted','completed'].map(s=>'<option value="'+s+'" '+(item.status===s?'selected':'')+'>'+s.charAt(0).toUpperCase()+s.slice(1)+'</option>').join('');
+  const date=new Date(item.created_at).toLocaleString('en-IN');
+  return '<article class="record"><div><b>'+esc(item.customer_name)+' · '+esc(item.mobile)+'</b><small>'+esc(item.product_category)+' · '+esc(item.vehicle_registration||'Vehicle not entered')+'<br>'+esc(item.message||'No message')+'<br>Received: '+esc(date)+'</small><div class="record-actions">'+files+'</div></div><label class="upload-status-control">Status<select data-customer-upload-status="'+item.id+'">'+statusOptions+'</select></label></article>';
+ }).join('');
+}
+$('refreshCustomerUploads').addEventListener('click',loadCustomerUploads);
+$('customerUploadsList').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-open-customer-upload]');if(!button)return;
+ const item=customerUploads.find(x=>x.id===button.dataset.openCustomerUpload);if(!item)return;
+ const index=Number(button.dataset.fileIndex),path=item.storage_paths?.[index];if(!path)return;
+ msg('Creating a private document link…');
+ const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,300);
+ if(error){msg('Could not open file: '+error.message);return}
+ window.open(data.signedUrl,'_blank','noopener,noreferrer');msg('Private link created. It expires in 5 minutes.');
+});
+$('customerUploadsList').addEventListener('change',async event=>{
+ const select=event.target.closest('[data-customer-upload-status]');if(!select)return;
+ const {error}=await sb.from('insurance_customer_uploads').update({status:select.value}).eq('id',select.dataset.customerUploadStatus);
+ if(error){msg('Status update failed: '+error.message);return}
+ const item=customerUploads.find(x=>x.id===select.dataset.customerUploadStatus);if(item)item.status=select.value;
+ msg('Customer submission status updated.');
 });
