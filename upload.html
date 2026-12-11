@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#102b46">
+<title>Send Documents | Ashvini Insurance Services</title>
+<link rel="stylesheet" href="styles.css?v=20261211">
+<style>
+.upload-wrap{max-width:760px;margin:56px auto;padding:0 20px 60px}.upload-card{background:#fff;border:1px solid #e1e8ed;border-radius:18px;padding:30px;box-shadow:0 16px 45px #10243a0d}.upload-card h1{color:#102b46;margin:8px 0 10px;font-size:32px}.upload-card p{color:#718092;line-height:1.6}.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:22px}.upload-grid label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;color:#42566b}.upload-grid .wide{grid-column:1/-1}.upload-grid input,.upload-grid select,.upload-grid textarea{width:100%;padding:13px;border:1px solid #d8e1e8;border-radius:9px;font:14px Arial}.upload-grid input[type=file]{background:#f7fafb}.upload-submit{margin-top:20px;width:100%}.upload-note{font-size:12px!important}.upload-status{margin-top:16px;padding:12px;border-radius:9px;display:none}.upload-status.ok{display:block;background:#eaf4f3;color:#137d78}.upload-status.error{display:block;background:#fff1ef;color:#a33b2c}.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}@media(max-width:600px){.upload-wrap{margin:28px auto}.upload-card{padding:21px}.upload-grid{grid-template-columns:1fr}.upload-grid .wide{grid-column:auto}.upload-card h1{font-size:27px}}
+</style>
+</head>
+<body>
+<header class="site-header"><a class="brand" href="index.html"><span class="brand-mark">AI</span><span><strong>Ashvini</strong><small>INSURANCE SERVICES</small></span></a><nav><a href="index.html">Home</a><a href="tel:+918349730495" class="nav-cta">☎ Call Now</a></nav></header>
+<main class="upload-wrap"><section class="upload-card">
+<span class="eyebrow">CUSTOMER DOCUMENT UPLOAD</span>
+<h1>Send your documents securely.</h1>
+<p>अपनी insurance policy, RC या जरूरी दस्तावेज़ यहाँ भेजें। आपकी फाइलें सीधे Ashvini Insurance Services के private admin portal में पहुँचेंगी।</p>
+<form id="customerUploadForm">
+<div class="upload-grid">
+<label>Customer name *<input name="customer_name" required maxlength="120" autocomplete="name" placeholder="अपना नाम लिखें"></label>
+<label>Mobile number *<input name="mobile" required inputmode="tel" maxlength="16" placeholder="10-digit mobile number"></label>
+<label>Insurance type *<select name="product_category" required><option value="">Select insurance type</option><option>Bike Insurance</option><option>Car Insurance</option><option>Commercial Vehicle Insurance</option><option>Health Insurance</option><option>Life Insurance</option><option>Other</option></select></label>
+<label>Vehicle number (if applicable)<input name="vehicle_registration" maxlength="30" placeholder="e.g. MP20AB1234"></label>
+<label class="wide">Upload PDF / Photos *<input name="files" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple required><small>PDF, JPG या PNG · अधिकतम 3 फाइलें · हर फाइल 10 MB तक</small></label>
+<label class="wide">Message (optional)<textarea name="message" rows="3" maxlength="500" placeholder="किस पॉलिसी या काम के लिए दस्तावेज़ भेज रहे हैं?"></textarea></label>
+<label class="hp" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
+</div>
+<button class="btn btn-primary upload-submit" id="uploadSubmit" type="submit">Submit Documents ↗</button>
+<p class="upload-note">आपकी फाइलें private रखी जाएँगी और केवल अधिकृत Ashvini Insurance Services staff ही देख पाएँगे। OTP, password या bank PIN कभी अपलोड न करें।</p>
+<div id="uploadStatus" class="upload-status" role="status" aria-live="polite"></div>
+</form>
+</section></main>
+<footer><div>© <span id="year"></span> Ashvini Insurance Services · Jabalpur, Madhya Pradesh · <a href="tel:+918349730495">83497 30495</a></div></footer>
+<script src="upload.js"></script>
+</body></html>
