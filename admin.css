@@ -2,3 +2,6 @@
 .reminder-summary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px}.reminder-chip{background:#eaf4f3;color:#137d78;padding:8px 12px;border-radius:18px;font-size:12px;font-weight:700}.record-overdue{border-color:#e7b9ad;background:#fffaf8}.record-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.record-actions a{text-decoration:none}.record-actions button{font-size:12px}.actions{flex-wrap:wrap}
 
 .check-label{display:flex;flex-direction:row;align-items:center;gap:9px}.check-label input{width:auto}.record-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.upload-status-control{display:flex;flex-direction:column;gap:6px;min-width:140px;font-size:11px;font-weight:700;color:var(--muted)}.upload-status-control select{padding:8px;font-size:12px}.record .record-actions{margin-top:10px}
+@media(max-width:650px){.upload-status-control{width:100%}}

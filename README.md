@@ -20,7 +20,7 @@ Expected URL: https://ashvinirajak.github.io/ashvini-insurance-services/
 ## Important privacy and security status
 This first release is a public enquiry website only. The enquiry form opens WhatsApp and does not store customer data on this website. Do not upload policy PDFs, identity documents, phone lists, or customer records to this public repository.
 
-The private customer/admin portal is intentionally not enabled yet. It must be connected to a **separate Supabase project** with Supabase Auth, private Storage buckets, and row-level security policies before customer records or policy documents are collected. Never put a Supabase service-role/secret key in browser code. Only a publishable key may be used in a public frontend, alongside correctly enforced RLS.
+The private customer/admin portal uses Supabase Auth, private Storage, and row-level security. Customers can submit PDF/JPG/PNG documents through `upload.html`; uploads are stored privately and visible to authorised staff in the Admin Portal → Customer Uploads. The public form calls a server-side Edge Function; no service-role/secret key is placed in browser code. Never put a Supabase service-role/secret key in browser code.
 
 ## Business details
 - Business: Ashvini Insurance Services
