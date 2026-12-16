@@ -193,3 +193,14 @@ nav a.active{color:#159b91}
 .commercial-poster img{display:block;width:100%;height:auto;object-fit:contain}
 .commercial-poster.hidden{display:none}
 @media(max-width:600px){.commercial-poster{padding:12px 10px 4px}.commercial-poster>a{border-radius:12px}}
+
+/* Compact four-card insurance poster strip */
+.quick-poster-strip{width:min(1120px,calc(100% - 32px));margin:16px auto 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.quick-poster{min-width:0;display:flex;align-items:center;gap:10px;padding:9px;background:#fff;border:1px solid #e3eaf0;border-radius:13px;text-decoration:none;color:#14283b;box-shadow:0 5px 18px #102b460c;transition:transform .18s ease,box-shadow .18s ease}
+.quick-poster:hover{transform:translateY(-2px);box-shadow:0 9px 22px #102b4617}
+.quick-poster img{width:76px;height:62px;flex:0 0 76px;object-fit:cover;border-radius:9px}
+.quick-poster span{min-width:0;display:flex;flex-direction:column;gap:4px}
+.quick-poster b{font-size:13px;line-height:1.2}
+.quick-poster small{font-size:11px;line-height:1.25;color:#657487}
+@media(max-width:760px){.quick-poster-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:calc(100% - 22px);margin:12px auto 18px}.quick-poster{padding:7px;gap:8px}.quick-poster img{width:58px;height:54px;flex-basis:58px}.quick-poster b{font-size:12px}.quick-poster small{font-size:10px}}
+@media(max-width:360px){.quick-poster img{width:48px;height:50px;flex-basis:48px}.quick-poster b{font-size:11px}}
