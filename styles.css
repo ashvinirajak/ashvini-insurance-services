@@ -186,3 +186,10 @@ nav a.active{color:#159b91}
 .image-product-card>img{display:block;width:100%;height:205px;object-fit:cover;object-position:center;background:#eaf1f3;transition:transform .35s ease}
 .image-product-card:hover>img{transform:scale(1.035)}
 @media(max-width:650px){.image-product-card>img{height:190px}}
+
+/* Featured commercial vehicle poster */
+.commercial-poster{padding:18px clamp(14px,5vw,70px) 8px;background:linear-gradient(180deg,#f4f8fa,#fff)}
+.commercial-poster>a{display:block;max-width:1000px;margin:0 auto;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 14px 38px #102b4614;border:1px solid #e3ebef}
+.commercial-poster img{display:block;width:100%;height:auto;object-fit:contain}
+.commercial-poster.hidden{display:none}
+@media(max-width:600px){.commercial-poster{padding:12px 10px 4px}.commercial-poster>a{border-radius:12px}}
