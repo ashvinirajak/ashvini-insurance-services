@@ -230,8 +230,8 @@ async function loadWebsiteVisitors(){
  msg('Loading website visitor statistics…');
  const {data,error}=await sb.from('website_visits').select('visitor_id,page_path,visited_at').order('visited_at',{ascending:false});
  if(error){msg('Website analytics could not be loaded: '+error.message);return}
- const rows=data||[],now=Date.now(),today=new Date().toLocaleDateString('en-CA');
- const todayRows=rows.filter(x=>new Date(x.visited_at).toLocaleDateString('en-CA')===today);
+ const rows=data||[],now=Date.now(),localDay=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')},today=localDay(now);
+ const todayRows=rows.filter(x=>localDay(x.visited_at)===today);
  const weekRows=rows.filter(x=>now-new Date(x.visited_at).getTime()<=7*24*60*60*1000);
  $('visitTotal').textContent=rows.length.toLocaleString('en-IN');
  $('visitorUnique').textContent=new Set(rows.map(x=>x.visitor_id)).size.toLocaleString('en-IN');
