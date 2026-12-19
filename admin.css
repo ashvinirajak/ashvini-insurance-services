@@ -5,3 +5,7 @@
 
 .upload-status-control{display:flex;flex-direction:column;gap:6px;min-width:140px;font-size:11px;font-weight:700;color:var(--muted)}.upload-status-control select{padding:8px;font-size:12px}.record .record-actions{margin-top:10px}
 @media(max-width:650px){.upload-status-control{width:100%}}
+
+.visitor-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 26px}
+.visitor-updated{font-size:11px;margin-top:16px}
+@media(max-width:650px){.visitor-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
