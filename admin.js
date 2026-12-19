@@ -115,7 +115,7 @@ $('customerForm').addEventListener('submit',async e=>{
  let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
  if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
 });
-function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','customerUploads','ads'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds();if(name==='customerUploads')loadCustomerUploads() }
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','customerUploads','ads','websiteAnalytics'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds();if(name==='customerUploads')loadCustomerUploads();if(name==='websiteAnalytics')loadWebsiteVisitors() }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
 $('policyForm').addEventListener('submit',async e=>{
@@ -225,3 +225,22 @@ $('customerUploadsList').addEventListener('change',async event=>{
  const item=customerUploads.find(x=>x.id===select.dataset.customerUploadStatus);if(item)item.status=select.value;
  msg('Customer submission status updated.');
 });
+
+async function loadWebsiteVisitors(){
+ msg('Loading website visitor statistics…');
+ const {data,error}=await sb.from('website_visits').select('visitor_id,page_path,visited_at').order('visited_at',{ascending:false});
+ if(error){msg('Website analytics could not be loaded: '+error.message);return}
+ const rows=data||[],now=Date.now(),today=new Date().toLocaleDateString('en-CA');
+ const todayRows=rows.filter(x=>new Date(x.visited_at).toLocaleDateString('en-CA')===today);
+ const weekRows=rows.filter(x=>now-new Date(x.visited_at).getTime()<=7*24*60*60*1000);
+ $('visitTotal').textContent=rows.length.toLocaleString('en-IN');
+ $('visitorUnique').textContent=new Set(rows.map(x=>x.visitor_id)).size.toLocaleString('en-IN');
+ $('visitToday').textContent=todayRows.length.toLocaleString('en-IN');
+ $('visitWeek').textContent=weekRows.length.toLocaleString('en-IN');
+ const pages={};rows.forEach(x=>{const path=x.page_path||'/';pages[path]=(pages[path]||0)+1});
+ const sorted=Object.entries(pages).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ $('visitorPages').innerHTML=sorted.length?sorted.map(([path,count])=>'<div class="record"><b>'+esc(path)+'</b><span class="tag">'+count.toLocaleString('en-IN')+' visits</span></div>').join(''):'<p>No public website visits recorded yet. Visit the public website to start collecting statistics.</p>';
+ $('visitorUpdated').textContent='Last refreshed: '+new Date().toLocaleString('en-IN');
+ msg('Website visitor statistics updated.');
+}
+$('refreshVisitors').addEventListener('click',loadWebsiteVisitors);
