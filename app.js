@@ -17,3 +17,7 @@ const menuToggle=document.getElementById('menuToggle');const mainNav=document.ge
  section.classList.remove('hidden');render();
  if(ads.length>1){timer=setInterval(()=>move(1),6000);section.addEventListener('mouseenter',()=>clearInterval(timer),{once:true})}
 })();
+
+const emiAmount=document.getElementById('emiAmount'),emiRate=document.getElementById('emiRate'),emiYears=document.getElementById('emiYears');
+function updateEmi(){if(!emiAmount||!emiRate||!emiYears)return;const principal=Number(emiAmount.value),annual=Number(emiRate.value),years=Number(emiYears.value);const valid=principal>=1000&&principal<=100000000&&annual>=0&&annual<=50&&years>=1&&years<=30;if(!valid){document.getElementById('emiValue').textContent='Enter valid values';document.getElementById('emiInterest').textContent='—';document.getElementById('emiTotal').textContent='—';return;}const months=Math.round(years*12),rate=annual/1200;const emi=rate===0?principal/months:principal*rate*Math.pow(1+rate,months)/(Math.pow(1+rate,months)-1);const total=emi*months;const money=n=>'₹ '+Math.round(n).toLocaleString('en-IN');document.getElementById('emiValue').textContent=money(emi);document.getElementById('emiInterest').textContent=money(total-principal);document.getElementById('emiTotal').textContent=money(total);}
+[emiAmount,emiRate,emiYears].forEach(el=>el&&el.addEventListener('input',updateEmi));updateEmi();
