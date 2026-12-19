@@ -30,14 +30,27 @@ async function loadAll(){
  const err=[c,p,r,f,d].find(x=>x.error);if(err){msg(err.error.message);return}
  customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];
  $('customerCount').textContent=customers.length;
- $('policyCount').textContent=policies.filter(x=>x.status==='active').length;
+ $('policyCount').textContent=policies.length;
  $('renewalCount').textContent=renewals.length;
  renderCustomers();renderPolicies();renderRenewals();renderFollowups();renderDocuments();msg('Secure records loaded.');
 }
 function renderCustomers(){
- const q=$('customerSearch').value.toLowerCase();
- const rows=customers.filter(c=>(c.full_name+' '+c.mobile).toLowerCase().includes(q));
- $('customerList').innerHTML=rows.length?rows.map(c=>'<div class="record"><div><b>'+esc(c.full_name)+'</b><small>'+esc(c.mobile)+' · '+esc(c.city||'')+'<br>'+esc(c.email||'')+'</small></div><button class="quiet" data-edit-customer="'+c.id+'">Edit</button></div>').join(''):'<p>No customers found.</p>';
+ const q=$('customerSearch').value.trim().toLowerCase();
+ const rows=customers.filter(c=>{
+  const linked=policies.filter(p=>p.customer_id===c.id);
+  const hay=[c.full_name,c.mobile,c.alternate_mobile,c.email,c.address,c.city,c.state,...linked.flatMap(p=>[p.product_category,p.policy_number,p.insurer_name,p.vehicle_registration,p.end_date])].join(' ').toLowerCase();
+  return hay.includes(q);
+ });
+ $('customerList').innerHTML=rows.length?rows.map(c=>{
+  const linked=policies.filter(p=>p.customer_id===c.id);
+  const policyHtml=linked.length?linked.map(p=>{
+   const end=p.end_date?new Date(p.end_date+'T00:00:00'):null;
+   const days=end?Math.ceil((end-new Date(new Date().toDateString()))/86400000):null;
+   const expiry=end?(days<0?'Expired '+Math.abs(days)+' days ago':days===0?'Expires today':'Expires in '+days+' days'):'Expiry date not entered';
+   return '<div class="customer-policy"><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurer_name||'Insurer not entered')+' · '+esc(p.vehicle_registration||'No vehicle number')+'<br>Start: '+esc(p.start_date||'—')+' · Expiry: '+esc(p.end_date||'—')+' · '+esc(expiry)+' · Status: '+esc(p.status)+'</small></div>';
+  }).join(''):'<small>No policy linked yet.</small>';
+  return '<article class="customer-record"><div class="customer-record-head"><div><b>'+esc(c.full_name)+'</b><small>Mobile: '+esc(c.mobile)+' · Alternate: '+esc(c.alternate_mobile||'—')+'<br>Email: '+esc(c.email||'—')+'<br>Address: '+esc([c.address,c.city,c.state].filter(Boolean).join(', ')||'—')+'<br>Added: '+esc(c.created_at?new Date(c.created_at).toLocaleDateString('en-IN'):'—')+(c.notes?'<br>Notes: '+esc(c.notes):'')+'</small></div><button class="quiet" data-edit-customer="'+c.id+'">Edit customer</button></div><div class="customer-policies"><b>Policies ('+linked.length+')</b>'+policyHtml+'</div></article>';
+ }).join(''):'<p>No customers found. Add customer details to start building the customer register.</p>';
  const opts='<option value="">Select customer</option>'+customers.map(c=>'<option value="'+c.id+'">'+esc(c.full_name)+' · '+esc(c.mobile)+'</option>').join('');
  $('policyCustomer').innerHTML=opts;$('followupCustomer').innerHTML=opts;
 }
@@ -57,7 +70,18 @@ $('documentList').addEventListener('click',async e=>{
  window.open(data.signedUrl,'_blank','noopener,noreferrer');msg('Secure link created. It expires in 5 minutes.');
 });
 function renderRenewals(){
- $('renewalList').innerHTML=renewals.length?renewals.map(r=>'<div class="record"><div><b>'+esc(r.full_name)+' · '+esc(r.product_category)+'</b><small>'+esc(r.mobile)+' · '+esc(r.policy_number||'')+'<br>Expiry: '+esc(r.end_date)+' · '+r.days_remaining+' days left</small></div><a class="tag" href="'+wa(r.mobile,'Hello '+r.full_name+', your '+r.product_category+' policy is due for renewal on '+r.end_date+'. Please contact us for renewal assistance. — Ashvini Insurance Services')+'" target="_blank" rel="noopener">WhatsApp reminder</a></div>').join(''):'<p>No active policies expiring in the next 60 days.</p>';
+ const today=new Date();today.setHours(0,0,0,0);
+ const rows=policies.filter(p=>p.end_date).map(p=>{
+  const end=new Date(p.end_date+'T00:00:00');const days=Math.round((end-today)/86400000);
+  const customer=customers.find(c=>c.id===p.customer_id)||{};
+  return {p,customer,days};
+ }).sort((a,b)=>a.days-b.days);
+ const due=rows.filter(x=>x.p.status!=='cancelled');
+ $('renewalList').innerHTML=due.length?due.map(({p,customer,days})=>{
+  const label=days<0?'Expired '+Math.abs(days)+' days ago':days===0?'Expires today':days<=30?'Due within 30 days':days<=60?'Due within 60 days':'Upcoming';
+  const message='Hello '+(customer.full_name||'Customer')+', your '+p.product_category+' policy '+(p.policy_number||'')+' expires on '+p.end_date+'. Please contact Ashvini Insurance Services for renewal assistance.';
+  return '<div class="record '+(days<0?'record-overdue':'')+'"><div><b>'+esc(customer.full_name||'Customer')+' · '+esc(p.product_category)+'</b><small>Mobile: '+esc(customer.mobile||'—')+' · Policy: '+esc(p.policy_number||'—')+'<br>Insurer: '+esc(p.insurer_name||'—')+' · Vehicle: '+esc(p.vehicle_registration||'—')+'<br>Expiry: '+esc(p.end_date)+' · '+esc(label)+' · Policy status: '+esc(p.status)+'</small></div><a class="tag" href="'+wa(customer.mobile,message)+'" target="_blank" rel="noopener">WhatsApp reminder</a></div>';
+ }).join(''):'<p>No policy expiry dates found. Add policies with their expiry dates to see renewal reminders here.</p>';
 }
 function renderFollowups(){
  const open=followups.filter(x=>x.status==='open');
