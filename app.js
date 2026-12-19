@@ -21,3 +21,15 @@ const menuToggle=document.getElementById('menuToggle');const mainNav=document.ge
 const emiAmount=document.getElementById('emiAmount'),emiRate=document.getElementById('emiRate'),emiYears=document.getElementById('emiYears');
 function updateEmi(){if(!emiAmount||!emiRate||!emiYears)return;const principal=Number(emiAmount.value),annual=Number(emiRate.value),years=Number(emiYears.value);const valid=principal>=1000&&principal<=100000000&&annual>=0&&annual<=50&&years>=1&&years<=30;if(!valid){document.getElementById('emiValue').textContent='Enter valid values';document.getElementById('emiInterest').textContent='—';document.getElementById('emiTotal').textContent='—';return;}const months=Math.round(years*12),rate=annual/1200;const emi=rate===0?principal/months:principal*rate*Math.pow(1+rate,months)/(Math.pow(1+rate,months)-1);const total=emi*months;const money=n=>'₹ '+Math.round(n).toLocaleString('en-IN');document.getElementById('emiValue').textContent=money(emi);document.getElementById('emiInterest').textContent=money(total-principal);document.getElementById('emiTotal').textContent=money(total);}
 [emiAmount,emiRate,emiYears].forEach(el=>el&&el.addEventListener('input',updateEmi));updateEmi();
+
+// Privacy-friendly website visit counter: random browser ID only; no IP, name or contact data.
+(async function recordWebsiteVisit(){
+ if(!window.supabase || location.pathname.endsWith('/admin.html')) return;
+ try{
+  let visitorId=localStorage.getItem('ashvini_site_visitor_id');
+  if(!visitorId){visitorId=crypto.randomUUID();localStorage.setItem('ashvini_site_visitor_id',visitorId);}
+  const client=window.supabase.createClient('https://uwymmlumozenenjgovak.supabase.co','sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT');
+  const {error}=await client.from('website_visits').insert({visitor_id:visitorId,page_path:location.pathname||'/'});
+  if(error) console.warn('Website visit could not be recorded:',error.message);
+ }catch(error){console.warn('Website analytics unavailable:',error);}
+})();
