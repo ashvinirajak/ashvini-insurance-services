@@ -38,7 +38,7 @@ function renderCustomers(){
  const q=$('customerSearch').value.trim().toLowerCase();
  const rows=customers.filter(c=>{
   const linked=policies.filter(p=>p.customer_id===c.id);
-  const hay=[c.full_name,c.mobile,c.alternate_mobile,c.email,c.address,c.city,c.state,...linked.flatMap(p=>[p.product_category,p.policy_number,p.insurer_name,p.vehicle_registration,p.end_date])].join(' ').toLowerCase();
+  const hay=[c.full_name,c.mobile,c.alternate_mobile,c.email,c.address,c.city,c.state,...linked.flatMap(p=>[p.product_category,p.policy_number,p.insurer_name,p.vehicle_registration,p.vehicle_type,p.vehicle_make,p.vehicle_model,p.engine_number,p.chassis_number,p.rto_location,p.owner_name,p.end_date])].join(' ').toLowerCase();
   return hay.includes(q);
  });
  $('customerList').innerHTML=rows.length?rows.map(c=>{
@@ -47,7 +47,7 @@ function renderCustomers(){
    const end=p.end_date?new Date(p.end_date+'T00:00:00'):null;
    const days=end?Math.ceil((end-new Date(new Date().toDateString()))/86400000):null;
    const expiry=end?(days<0?'Expired '+Math.abs(days)+' days ago':days===0?'Expires today':'Expires in '+days+' days'):'Expiry date not entered';
-   return '<div class="customer-policy"><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurer_name||'Insurer not entered')+' · '+esc(p.vehicle_registration||'No vehicle number')+'<br>Start: '+esc(p.start_date||'—')+' · Expiry: '+esc(p.end_date||'—')+' · '+esc(expiry)+' · Status: '+esc(p.status)+'</small></div>';
+   return '<div class="customer-policy"><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurer_name||'Insurer not entered')+' · '+esc(p.vehicle_registration||'No vehicle number')+'<br>Start: '+esc(p.start_date||'—')+' · Expiry: <span class="policy-expiry-alert">'+esc(p.end_date||'—')+' ('+esc(expiry)+')</span> · Status: '+esc(p.status)+'</small><div class="customer-policy-details">'+[['Vehicle',[p.vehicle_type,p.vehicle_make,p.vehicle_model].filter(Boolean).join(' ')],['Year / Fuel',[p.manufacturing_year,p.fuel_type].filter(Boolean).join(' / ')],['Engine No.',p.engine_number],['Chassis No.',p.chassis_number],['RTO',p.rto_location],['Owner',p.owner_name],['Usage',p.vehicle_usage],['Policy type',p.policy_type],['IDV',p.idv==null?'':'₹'+Number(p.idv).toLocaleString('en-IN')],['NCB',p.ncb_percent==null?'':p.ncb_percent+'%'],['Previous expiry',p.previous_policy_expiry],['Premium',p.premium==null?'':'₹'+Number(p.premium).toLocaleString('en-IN')]].filter(x=>x[1]!=null&&x[1]!=='').map(x=>'<span><b>'+esc(x[0])+':</b> '+esc(x[1])+'</span>').join('')+'</div></div>';
   }).join(''):'<small>No policy linked yet.</small>';
   return '<article class="customer-record"><div class="customer-record-head"><div><b>'+esc(c.full_name)+'</b><small>Mobile: '+esc(c.mobile)+' · Alternate: '+esc(c.alternate_mobile||'—')+'<br>Email: '+esc(c.email||'—')+'<br>Address: '+esc([c.address,c.city,c.state].filter(Boolean).join(', ')||'—')+'<br>Added: '+esc(c.created_at?new Date(c.created_at).toLocaleDateString('en-IN'):'—')+(c.notes?'<br>Notes: '+esc(c.notes):'')+'</small></div><button class="quiet" data-edit-customer="'+c.id+'">Edit customer</button></div><div class="customer-policies"><b>Policies ('+linked.length+')</b>'+policyHtml+'</div></article>';
  }).join(''):'<p>No customers found. Add customer details to start building the customer register.</p>';
@@ -146,7 +146,7 @@ $('policyForm').addEventListener('submit',async e=>{
  e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),file=f.elements.document.files[0];delete d.document;
  if(!d.customer_id||!d.product_category){msg('Please select customer and product category.');return}
  if(file&&(file.size>15*1024*1024||!['application/pdf','image/jpeg','image/png'].includes(file.type))){msg('Choose PDF/JPG/PNG up to 15 MB. Policy was not saved.');return}
- Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.premium=d.premium?Number(d.premium):null;d.created_by=currentUser.id;
+ Object.keys(d).forEach(k=>{if(d[k]==='')d[k]=null});d.premium=d.premium?Number(d.premium):null;d.idv=d.idv?Number(d.idv):null;d.ncb_percent=d.ncb_percent?Number(d.ncb_percent):null;d.manufacturing_year=d.manufacturing_year?Number(d.manufacturing_year):null;d.seating_capacity=d.seating_capacity?Number(d.seating_capacity):null;d.created_by=currentUser.id;
  const {data:policy,error}=await sb.from('insurance_policies').insert(d).select().single();if(error){msg(error.message);return}
  if(file){
   const path=currentUser.id+'/'+policy.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
