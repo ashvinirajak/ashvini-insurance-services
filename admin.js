@@ -74,7 +74,18 @@ function renderLeads(){
   return '<article class="record"><div><b>'+esc(x.customer_name)+' · '+esc(x.service)+'</b><small>Mobile: '+esc(x.mobile)+' · '+esc(x.product_category)+'<br>Source: '+esc(x.source)+' · Received: '+esc(new Date(x.created_at).toLocaleString('en-IN'))+(x.message?'<br>Message: '+esc(x.message):'')+'</small><div class="record-actions"><a class="tag" href="'+wa(x.mobile,message)+'" target="_blank" rel="noopener">WhatsApp</a><a class="tag" href="tel:'+esc(phone)+'">Call</a></div></div><label class="upload-status-control">Lead status<select data-lead-status="'+x.id+'">'+options+'</select></label></article>';
  }).join(''):'<p>No leads received yet. Website enquiries will appear here automatically.</p>';
 }
-$('leadList').addEventListener('change',async e=>{
+
+$('newLead').addEventListener('click',()=>{const f=$('leadForm');f.reset();show('leadForm',true);f.scrollIntoView({behavior:'smooth',block:'center'});});
+$('cancelLead').addEventListener('click',()=>show('leadForm',false));
+$('leadForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f));
+ const digits=String(d.mobile||'').replace(/\D/g,'');if(digits.length<10||digits.length>13){msg('Enter a valid 10–13 digit mobile number.');return}
+ const follow=d.follow_up_at;delete d.follow_up_at;d.follow_up_at=follow?new Date(follow).toISOString():null;
+ d.message=d.message||null;d.status='new';d.consent_to_contact=true;d.created_by=currentUser.id;d.assigned_to=currentUser.id;
+ const {error}=await sb.from('insurance_leads').insert(d);if(error){msg('Could not save lead: '+error.message);return}
+ f.reset();show('leadForm',false);msg('New lead saved.');await loadAll();tab('leads');
+});
+\n$('leadList').addEventListener('change',async e=>{
  const el=e.target.closest('[data-lead-status]');if(!el)return;
  const {error}=await sb.from('insurance_leads').update({status:el.value,updated_at:new Date().toISOString()}).eq('id',el.dataset.leadStatus);
  if(error){msg('Lead status update failed: '+error.message);return}
