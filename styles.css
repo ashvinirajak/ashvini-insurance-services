@@ -314,3 +314,6 @@ footer .brand-mark{background:linear-gradient(145deg,#ffe49a,#dcae4f);color:#102
  nav a{color:#f2f7fa}
  .enquiry-section{background:linear-gradient(145deg,#102b46,#176b87)}
 }
+
+/* Leads dashboard and enquiry consent */
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.consent-label{display:flex;flex-direction:row;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5}.consent-label input{width:auto;margin-top:2px;flex:0 0 auto}@media(max-width:650px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
