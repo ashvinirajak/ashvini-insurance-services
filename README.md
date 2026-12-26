@@ -29,3 +29,11 @@ The private customer/admin portal uses Supabase Auth, private Storage, and row-l
 - Partner attribution: Authorised Turtlemint Partner
 
 Review all business details and insurer/partner wording before public promotion. Insurance availability, premiums, issuance and claims are subject to insurer terms and applicable regulations.
+
+
+## Customer mobile search and full vehicle profile
+The private Admin Portal → Customers tab supports quick lookup using a customer's mobile number, vehicle registration, policy number, or customer name. Matching results show linked policies and expiry status. Each customer result includes a WhatsApp contact shortcut.
+
+The Policy Register captures vehicle type, make/model, manufacturing year, fuel, registration/RTO, engine and chassis numbers, owner, usage, seating capacity, policy type, IDV, NCB, previous policy expiry, premium, insurer, policy number, and policy dates. These fields are visible only inside the authenticated staff portal under the existing RLS rules. Keep engine/chassis details and policy documents private; do not put them in public pages or repository files.
+
+New vehicle fields were added to public.insurance_policies by the Supabase migration add_complete_vehicle_policy_details.
