@@ -29,6 +29,7 @@ async function loadAll(){
  ]);
  const err=[c,p,r,f,d].find(x=>x.error);if(err){msg(err.error.message);return}
  customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];
+ await ensureAutoRenewalLeads();
  $('customerCount').textContent=customers.length;
  $('policyCount').textContent=policies.length;
  $('renewalCount').textContent=renewals.length;
@@ -69,6 +70,36 @@ $('documentList').addEventListener('click',async e=>{
  if(error){msg('Could not open document: '+error.message);return}
  window.open(data.signedUrl,'_blank','noopener,noreferrer');msg('Secure link created. It expires in 5 minutes.');
 });
+async function ensureAutoRenewalLeads(){
+ if(!currentUser||!policies.length)return;
+ const today=new Date();today.setHours(0,0,0,0);
+ const thresholds=[30,15,7,1,0];
+ const existing=new Set(followups.filter(f=>f.policy_id).map(f=>f.policy_id+'|'+f.title));
+ const pending=[];
+ for(const p of policies){
+  if(!p.end_date||p.status==='cancelled')continue;
+  const end=new Date(p.end_date+'T00:00:00');
+  const days=Math.round((end-today)/86400000);
+  const customer=customers.find(c=>c.id===p.customer_id);
+  if(!customer)continue;
+  for(const n of thresholds){
+   if(days<0||days>n)continue;
+   const title='AUTO RENEWAL — '+(n===0?'Expiry date':n+' days before expiry');
+   const key=p.id+'|'+title;
+   if(existing.has(key))continue;
+   const due=new Date(end);due.setDate(due.getDate()-n);due.setHours(10,0,0,0);
+   if(due.getTime()<Date.now()&&n!==0)continue;
+   const vehicle=p.vehicle_registration?' · Vehicle '+p.vehicle_registration:'';
+   pending.push({customer_id:p.customer_id,policy_id:p.id,title,notes:'Automatic renewal lead. '+(p.product_category||'Policy')+' · '+(p.policy_number||'Policy number not entered')+vehicle+' · Expiry: '+p.end_date+'. Call the customer and update the renewal status.',due_at:due.toISOString(),status:'open',created_by:currentUser.id,assigned_to:currentUser.id});
+   existing.add(key);
+  }
+ }
+ if(!pending.length)return;
+ const {error}=await sb.from('insurance_followups').insert(pending);
+ if(error){msg('Renewal lead creation failed: '+error.message);return}
+ const {data,error:refreshError}=await sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at');
+ if(!refreshError)followups=data||followups;
+}
 function renderRenewals(){
  const today=new Date();today.setHours(0,0,0,0);
  const rows=policies.filter(p=>p.end_date).map(p=>{
@@ -77,6 +108,8 @@ function renderRenewals(){
   return {p,customer,days};
  }).sort((a,b)=>a.days-b.days);
  const due=rows.filter(x=>x.p.status!=='cancelled');
+ const overdue=due.filter(x=>x.days<0).length,soon=due.filter(x=>x.days>=0&&x.days<=7).length,month=due.filter(x=>x.days>7&&x.days<=30).length;
+ $('renewalSummary').innerHTML='<span class="reminder-chip">'+overdue+' expired</span><span class="reminder-chip">'+soon+' due in 7 days</span><span class="reminder-chip">'+month+' due in 8–30 days</span><span class="reminder-chip">'+due.filter(x=>x.days>=0&&x.days<=60).length+' due in 60 days</span>';
  $('renewalList').innerHTML=due.length?due.map(({p,customer,days})=>{
   const label=days<0?'Expired '+Math.abs(days)+' days ago':days===0?'Expires today':days<=30?'Due within 30 days':days<=60?'Due within 60 days':'Upcoming';
   const message='Hello '+(customer.full_name||'Customer')+', your '+p.product_category+' policy '+(p.policy_number||'')+' expires on '+p.end_date+'. Please contact Ashvini Insurance Services for renewal assistance.';
