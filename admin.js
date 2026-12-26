@@ -85,7 +85,7 @@ $('leadForm').addEventListener('submit',async e=>{
  const {error}=await sb.from('insurance_leads').insert(d);if(error){msg('Could not save lead: '+error.message);return}
  f.reset();show('leadForm',false);msg('New lead saved.');await loadAll();tab('leads');
 });
-\n$('leadList').addEventListener('change',async e=>{
+$('leadList').addEventListener('change',async e=>{
  const el=e.target.closest('[data-lead-status]');if(!el)return;
  const {error}=await sb.from('insurance_leads').update({status:el.value,updated_at:new Date().toISOString()}).eq('id',el.dataset.leadStatus);
  if(error){msg('Lead status update failed: '+error.message);return}
