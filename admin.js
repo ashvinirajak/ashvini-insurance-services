@@ -3,7 +3,7 @@ const SUPABASE_KEY='sb_publishable_O_xkIbQ7vH7xfKgETbOc8w_62JPoqpT';
 const BUCKET='insurance-policy-files';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let customers=[],policies=[],renewals=[],followups=[],documents=[],ads=[],currentUser=null;
+let customers=[],policies=[],renewals=[],followups=[],documents=[],ads=[],leads=[],currentUser=null;
 const notified=new Set();
 const msg=s=>$('appMessage').textContent=s;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,20 +20,22 @@ async function refreshAuth(){
 }
 async function loadAll(){
  msg('Loading secure records…');
- const [c,p,r,f,d]=await Promise.all([
+ const [c,p,r,f,d,l]=await Promise.all([
   sb.from('insurance_customers').select('*').order('created_at',{ascending:false}),
   sb.from('insurance_policies').select('*,insurance_customers(full_name,mobile)').order('created_at',{ascending:false}),
   sb.from('insurance_renewals_due').select('*').order('end_date'),
   sb.from('insurance_followups').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('due_at'),
-  sb.from('insurance_documents').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('created_at',{ascending:false})
+  sb.from('insurance_documents').select('*,insurance_customers(full_name,mobile),insurance_policies(product_category,policy_number)').order('created_at',{ascending:false}),
+  sb.from('insurance_leads').select('*').order('created_at',{ascending:false})
  ]);
- const err=[c,p,r,f,d].find(x=>x.error);if(err){msg(err.error.message);return}
- customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];
+ const err=[c,p,r,f,d,l].find(x=>x.error);if(err){msg(err.error.message);return}
+ customers=c.data||[];policies=p.data||[];renewals=r.data||[];followups=f.data||[];documents=d.data||[];leads=l.data||[];
  await ensureAutoRenewalLeads();
  $('customerCount').textContent=customers.length;
  $('policyCount').textContent=policies.length;
  $('renewalCount').textContent=renewals.length;
- renderCustomers();renderPolicies();renderRenewals();renderFollowups();renderDocuments();msg('Secure records loaded.');
+ $('newLeadCount').textContent=leads.filter(x=>x.status==='new').length;
+ renderCustomers();renderPolicies();renderRenewals();renderFollowups();renderDocuments();renderLeads();msg('Secure records loaded.');
 }
 function renderCustomers(){
  const q=$('customerSearch').value.trim().toLowerCase();
@@ -59,6 +61,32 @@ function renderPolicies(){
  $('policyList').innerHTML=policies.length?policies.map(p=>'<div class="record"><div><b>'+esc(p.product_category)+' · '+esc(p.policy_number||'No policy number')+'</b><small>'+esc(p.insurance_customers?.full_name||'Customer')+' · '+esc(p.insurer_name||'Insurer not entered')+'<br>Expiry: '+esc(p.end_date||'Not entered')+' · '+esc(p.vehicle_registration||'')+'</small></div><span class="tag">'+esc(p.status)+'</span></div>').join(''):'<p>No policies added yet.</p>';
  $('followupPolicy').innerHTML='<option value="">No specific policy</option>'+policies.map(p=>'<option value="'+p.id+'">'+esc(p.product_category)+' · '+esc(p.policy_number||'No number')+' · '+esc(p.insurance_customers?.full_name||'')+'</option>').join('');
 }
+
+function renderLeads(){
+ const counts={new:0,contacted:0,interested:0,quoted:0,converted:0,lost:0};
+ leads.forEach(x=>counts[x.status]=(counts[x.status]||0)+1);
+ $('leadSummary').innerHTML='<span class="reminder-chip">'+counts.new+' New</span><span class="reminder-chip">'+counts.contacted+' Contacted</span><span class="reminder-chip">'+counts.interested+' Interested</span><span class="reminder-chip">'+counts.quoted+' Quoted</span><span class="reminder-chip">'+counts.converted+' Converted</span><span class="reminder-chip">'+counts.lost+' Lost</span>';
+ const labels={new:'New',contacted:'Contacted',interested:'Interested',quoted:'Quoted',converted:'Converted',lost:'Lost'};
+ $('leadList').innerHTML=leads.length?leads.map(x=>{
+  const phone=String(x.mobile||'').replace(/[^0-9+]/g,'');
+  const message='Hello '+x.customer_name+', this is Ashvini Insurance Services. We received your enquiry for '+x.service+'. How may we help?';
+  const options=Object.entries(labels).map(([v,label])=>'<option value="'+v+'" '+(x.status===v?'selected':'')+'>'+label+'</option>').join('');
+  return '<article class="record"><div><b>'+esc(x.customer_name)+' · '+esc(x.service)+'</b><small>Mobile: '+esc(x.mobile)+' · '+esc(x.product_category)+'<br>Source: '+esc(x.source)+' · Received: '+esc(new Date(x.created_at).toLocaleString('en-IN'))+(x.message?'<br>Message: '+esc(x.message):'')+'</small><div class="record-actions"><a class="tag" href="'+wa(x.mobile,message)+'" target="_blank" rel="noopener">WhatsApp</a><a class="tag" href="tel:'+esc(phone)+'">Call</a></div></div><label class="upload-status-control">Lead status<select data-lead-status="'+x.id+'">'+options+'</select></label></article>';
+ }).join(''):'<p>No leads received yet. Website enquiries will appear here automatically.</p>';
+}
+$('leadList').addEventListener('change',async e=>{
+ const el=e.target.closest('[data-lead-status]');if(!el)return;
+ const {error}=await sb.from('insurance_leads').update({status:el.value,updated_at:new Date().toISOString()}).eq('id',el.dataset.leadStatus);
+ if(error){msg('Lead status update failed: '+error.message);return}
+ const lead=leads.find(x=>x.id===el.dataset.leadStatus);if(lead)lead.status=el.value;
+ $('newLeadCount').textContent=leads.filter(x=>x.status==='new').length;renderLeads();msg('Lead status updated.');
+});
+$('refreshLeads').addEventListener('click',async()=>{
+ const {data,error}=await sb.from('insurance_leads').select('*').order('created_at',{ascending:false});
+ if(error){msg('Lead refresh failed: '+error.message);return}
+ leads=data||[];$('newLeadCount').textContent=leads.filter(x=>x.status==='new').length;renderLeads();msg('Leads refreshed.');
+});
+
 function renderDocuments(){
  $('documentList').innerHTML=documents.length?documents.map(d=>'<div class="record"><div><b>'+esc(d.file_name)+'</b><small>'+esc(d.insurance_customers?.full_name||'Customer')+' · '+esc(d.insurance_policies?.product_category||'Policy document')+'<br>'+esc(d.mime_type||'File')+' · '+(Number(d.file_size||0)/1024/1024).toFixed(2)+' MB</small></div><button class="quiet" data-open-document="'+d.id+'">Open securely</button></div>').join(''):'<p>No policy documents uploaded yet.</p>';
 }
@@ -172,7 +200,7 @@ $('customerForm').addEventListener('submit',async e=>{
  let result;if(id)result=await sb.from('insurance_customers').update(d).eq('id',id);else{d.created_by=currentUser.id;result=await sb.from('insurance_customers').insert(d)}
  if(result.error){msg(result.error.message);return}show('customerForm',false);msg('Customer saved.');await loadAll();
 });
-function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','policies','followups','renewals','documents','customerUploads','ads','websiteAnalytics'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds();if(name==='customerUploads')loadCustomerUploads();if(name==='websiteAnalytics')loadWebsiteVisitors() }
+function tab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['customers','leads','policies','followups','renewals','documents','customerUploads','ads','websiteAnalytics'].forEach(n=>show(n+'Tab',n===name));if(name==='ads')loadAds();if(name==='customerUploads')loadCustomerUploads();if(name==='websiteAnalytics')loadWebsiteVisitors() }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('newPolicy').onclick=()=>{show('policyForm',true);$('policyForm').scrollIntoView({behavior:'smooth',block:'center'})};$('cancelPolicy').onclick=()=>show('policyForm',false);
 $('policyForm').addEventListener('submit',async e=>{
