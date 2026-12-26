@@ -71,7 +71,8 @@ function renderLeads(){
   const phone=String(x.mobile||'').replace(/[^0-9+]/g,'');
   const message='Hello '+x.customer_name+', this is Ashvini Insurance Services. We received your enquiry for '+x.service+'. How may we help?';
   const options=Object.entries(labels).map(([v,label])=>'<option value="'+v+'" '+(x.status===v?'selected':'')+'>'+label+'</option>').join('');
-  return '<article class="record"><div><b>'+esc(x.customer_name)+' · '+esc(x.service)+'</b><small>Mobile: '+esc(x.mobile)+' · '+esc(x.product_category)+'<br>Source: '+esc(x.source)+' · Received: '+esc(new Date(x.created_at).toLocaleString('en-IN'))+(x.message?'<br>Message: '+esc(x.message):'')+'</small><div class="record-actions"><a class="tag" href="'+wa(x.mobile,message)+'" target="_blank" rel="noopener">WhatsApp</a><a class="tag" href="tel:'+esc(phone)+'">Call</a></div></div><label class="upload-status-control">Lead status<select data-lead-status="'+x.id+'">'+options+'</select></label></article>';
+  const contactLinks=(phone?'<a class="tag" href="'+wa(x.mobile,message)+'" target="_blank" rel="noopener">WhatsApp</a><a class="tag" href="tel:'+esc(phone)+'">Call</a>':'')+(x.email?'<a class="tag" href="mailto:'+esc(x.email)+'">Email</a>':'');
+  return '<article class="record"><div><b>'+esc(x.customer_name)+' · '+esc(x.service)+'</b><small>Mobile: '+esc(x.mobile||'Not provided')+(x.email?'<br>Email: '+esc(x.email):'')+' · '+esc(x.product_category)+'<br>Source: '+esc(x.source)+' · Received: '+esc(new Date(x.created_at).toLocaleString('en-IN'))+(x.message?'<br>Message: '+esc(x.message):'')+(x.consent_to_contact?'<br>Contact consent: Yes':'<br>Contact consent: Not recorded')+'</small><div class="record-actions">'+contactLinks+'</div></div><label class="upload-status-control">Lead status<select data-lead-status="'+x.id+'">'+options+'</select></label></article>';
  }).join(''):'<p>No leads received yet. Website enquiries will appear here automatically.</p>';
 }
 
